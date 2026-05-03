@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>猜中文词</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%232f7d54'/%3E%3Ctext x='32' y='42' font-size='32' text-anchor='middle' fill='%23f8f3e8' font-family='sans-serif'%3E词%3C/text%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: oklch(97% 0.009 91);
+      --ink: oklch(24% 0.026 77);
+      --muted: oklch(51% 0.028 78);
+      --line: oklch(86% 0.024 82);
+      --accent: oklch(56% 0.145 147);
+      --accent-dark: oklch(42% 0.13 150);
+      --warm: oklch(77% 0.123 75);
+      --rose: oklch(61% 0.13 24);
+      --panel: oklch(99% 0.006 91);
+      --shadow: 0 22px 50px oklch(38% 0.04 78 / 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, oklch(91% 0.055 145), transparent 34rem),
+        linear-gradient(135deg, var(--paper), oklch(94% 0.022 67));
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:disabled,
+    input:disabled {
+      cursor: not-allowed;
+      opacity: 0.62;
+    }
+
+    .app {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 36px 0;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent-dark);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(38px, 7vw, 78px);
+      line-height: 0.95;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      max-width: 62ch;
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 17px;
+      line-height: 1.7;
+    }
+
+    .status-pill {
+      min-width: 150px;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: oklch(99% 0.006 91 / 0.78);
+      color: var(--accent-dark);
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 10px 26px oklch(42% 0.03 84 / 0.09);
+      white-space: nowrap;
+    }
+
+    .game {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .play {
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    select,
+    input {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: oklch(98% 0.006 91);
+      color: var(--ink);
+      outline: none;
+    }
+
+    select {
+      padding: 0 14px;
+    }
+
+    input {
+      padding: 0 16px;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    select:focus,
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px oklch(76% 0.1 148 / 0.22);
+    }
+
+    .primary,
+    .secondary,
+    .ghost {
+      min-height: 48px;
+      border-radius: 8px;
+      padding: 0 18px;
+      font-weight: 850;
+      transition: transform 160ms ease-out, box-shadow 160ms ease-out, background 160ms ease-out;
+    }
+
+    .primary {
+      background: var(--accent-dark);
+      color: oklch(98% 0.006 91);
+      box-shadow: 0 14px 28px oklch(42% 0.13 150 / 0.28);
+    }
+
+    .secondary {
+      border: 1px solid var(--line);
+      background: oklch(95% 0.02 88);
+      color: var(--ink);
+    }
+
+    .ghost {
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .primary:hover,
+    .secondary:hover,
+    .ghost:hover {
+      transform: translateY(-1px);
+    }
+
+    .guess-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .message {
+      min-height: 58px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: oklch(96% 0.015 89);
+      color: var(--ink);
+      font-weight: 750;
+      line-height: 1.45;
+    }
+
+    .message.win {
+      border-color: oklch(72% 0.13 145);
+      background: oklch(94% 0.051 145);
+      color: oklch(35% 0.11 148);
+    }
+
+    .message.end {
+      border-color: oklch(75% 0.09 32);
+      background: oklch(94% 0.035 35);
+      color: oklch(42% 0.12 31);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .stat {
+      min-height: 88px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: oklch(97% 0.012 88);
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 26px;
+      line-height: 1.1;
+    }
+
+    .stat span {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .side {
+      display: grid;
+      gap: 18px;
+    }
+
+    .board,
+    .hint-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: oklch(99% 0.006 91 / 0.84);
+      box-shadow: 0 16px 36px oklch(38% 0.04 78 / 0.11);
+      overflow: hidden;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .list {
+      min-height: 392px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .empty {
+      display: grid;
+      min-height: 392px;
+      place-items: center;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .guess-item {
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) 82px;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .guess-item:last-child {
+      border-bottom: 0;
+    }
+
+    .rank {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      border-radius: 8px;
+      background: oklch(94% 0.021 84);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .word {
+      min-width: 0;
+      overflow: hidden;
+      font-size: 17px;
+      font-weight: 850;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bar {
+      grid-column: 2 / 4;
+      height: 7px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: oklch(91% 0.018 84);
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--warm), var(--accent));
+    }
+
+    .score {
+      color: var(--accent-dark);
+      font-weight: 900;
+      text-align: right;
+    }
+
+    .hint-list {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding: 16px 18px 18px;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .hint strong {
+      color: var(--ink);
+    }
+
+    @media (max-width: 820px) {
+      .app {
+        width: min(100% - 22px, 680px);
+        padding: 22px 0;
+      }
+
+      .topbar,
+      .game {
+        display: block;
+      }
+
+      .status-pill {
+        display: inline-block;
+        margin-top: 18px;
+      }
+
+      .play {
+        padding: 20px;
+        margin-bottom: 18px;
+      }
+
+      .controls,
+      .guess-row,
+      .stats {
+        grid-template-columns: 1fr;
+      }
+
+      .primary,
+      .secondary,
+      .ghost {
+        width: 100%;
+      }
+
+      .actions {
+        display: grid;
+      }
+
+      .guess-item {
+        grid-template-columns: 36px minmax(0, 1fr) 86px;
+        padding: 12px 14px;
+      }
+
+      .score {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">中文语义猜词</p>
+        <h1>猜中文词</h1>
+        <p class="subtitle">输入你想到的中文词，系统会按语义接近度给分。目标是猜中隐藏词，排行榜只保留最接近的十个猜测。</p>
+      </div>
+      <div class="status-pill" id="statusPill">准备开始</div>
+    </header>
+
+    <section class="game" aria-label="猜词游戏">
+      <div class="play">
+        <div class="controls">
+          <div>
+            <label for="categorySelect">类别</label>
+            <select id="categorySelect"></select>
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button class="primary" id="newGameButton" type="button">开始新局</button>
+          </div>
+        </div>
+
+        <form class="guess-row" id="guessForm" autocomplete="off">
+          <div>
+            <label for="guessInput">你的猜测</label>
+            <input id="guessInput" name="guess" type="text" maxlength="12" placeholder="例如：月亮" disabled>
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button class="primary" id="guessButton" type="submit" disabled>猜</button>
+          </div>
+        </form>
+
+        <div class="actions">
+          <button class="secondary" id="hintButton" type="button" disabled>提示</button>
+          <button class="secondary" id="giveUpButton" type="button" disabled>退出本局</button>
+          <button class="ghost" id="clearButton" type="button" disabled>清空历史</button>
+        </div>
+
+        <div class="message" id="message">选择一个类别，开始后输入中文词。</div>
+
+        <div class="stats" aria-label="本局统计">
+          <div class="stat">
+            <strong id="roundCount">0</strong>
+            <span>已猜次数</span>
+          </div>
+          <div class="stat">
+            <strong id="bestScore">0</strong>
+            <span>最高接近度</span>
+          </div>
+          <div class="stat">
+            <strong id="hintCount">0</strong>
+            <span>已用提示</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <section class="board" aria-labelledby="boardTitle">
+          <div class="section-head">
+            <h2 id="boardTitle">接近度排行</h2>
+            <span class="small">Top 10</span>
+          </div>
+          <ol class="list" id="guessList"></ol>
+        </section>
+
+        <section class="hint-box" aria-labelledby="hintTitle">
+          <div class="section-head">
+            <h2 id="hintTitle">线索</h2>
+            <span class="small" id="answerLength">未开始</span>
+          </div>
+          <div class="hint-list" id="hintList">
+            <p class="hint">提示会逐步变具体，但每次使用都会计数。</p>
+          </div>
+        </section>
+      </aside>
+    </section>
+  </main>
+
+  <script type="module">
+    import { env, pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
+
+    env.allowLocalModels = false;
+
+    const games = {
+      自然: [
+        {
+          answer: "月亮",
+          hints: ["它常出现在夜晚。", "它和潮汐有关。", "它和「月光」「月球」的关系很近。"],
+          close: ["夜晚", "星星", "天空", "银色", "潮汐", "月光", "月球", "中秋", "圆月", "阴晴圆缺"],
+          near: ["太阳", "宇宙", "黑夜", "灯光", "云", "银河", "嫦娥", "桂花", "望远镜", "夜空"],
+          far: ["海洋", "石头", "森林", "雨水", "山峰", "雪", "风", "河流"]
+        },
+        {
+          answer: "森林",
+          hints: ["它由很多生命组成。", "它通常很安静，也很潮湿。", "它和「树林」「树木」的关系很近。"],
+          close: ["树木", "树林", "松树", "绿叶", "鸟鸣", "苔藓", "野生", "生态", "氧气", "木头"],
+          near: ["公园", "山", "草地", "自然", "露营", "动物", "泥土", "昆虫", "河流", "雨"],
+          far: ["城市", "电脑", "火车", "餐厅", "月亮", "玻璃", "咖啡", "篮球"]
+        },
+        {
+          answer: "海浪",
+          hints: ["它会不断移动。", "它常伴随声音。", "它和「浪花」「潮水」的关系很近。"],
+          close: ["大海", "浪花", "潮水", "沙滩", "海风", "冲浪", "蓝色", "海岸", "波涛", "泡沫"],
+          near: ["河流", "雨水", "船", "贝壳", "游泳", "夏天", "风暴", "月亮", "港口", "盐"],
+          far: ["沙漠", "森林", "键盘", "火锅", "书架", "电梯", "雪人", "飞机"]
+        },
+        {
+          answer: "雪山",
+          hints: ["它很高，也很冷。", "它常出现在远方的风景里。", "它和「积雪」「山峰」的关系很近。"],
+          close: ["高山", "积雪", "冰川", "山峰", "寒冷", "登山", "雪线", "海拔", "牦牛", "雪域"],
+          near: ["冬天", "白色", "风景", "徒步", "云雾", "岩石", "冰", "西藏", "滑雪", "旅行"],
+          far: ["火锅", "键盘", "地铁", "沙发", "相机", "咖啡", "机器人", "雨伞"]
+        },
+        {
+          answer: "竹林",
+          hints: ["它是绿色的。", "风吹过时会有轻响。", "它和「竹子」「竹叶」的关系很近。"],
+          close: ["竹子", "青竹", "竹叶", "竹笋", "清幽", "山径", "熊猫", "翠绿", "竹影", "林间"],
+          near: ["森林", "庭院", "自然", "鸟鸣", "江南", "雨", "茶", "溪流", "木屋", "微风"],
+          far: ["地铁", "火锅", "键盘", "篮球", "相机", "机器人", "秘密", "面包"]
+        }
+      ],
+      生活: [
+        {
+          answer: "火锅",
+          hints: ["它通常很热闹。", "它和很多食材有关。", "它和「锅底」「涮肉」的关系很近。"],
+          close: ["麻辣", "锅底", "涮肉", "牛油", "蘸料", "毛肚", "鸳鸯锅", "聚餐", "辣椒", "肥牛"],
+          near: ["餐厅", "晚饭", "朋友", "冬天", "筷子", "蔬菜", "牛肉", "重庆", "香菜", "面条"],
+          far: ["月亮", "键盘", "森林", "铅笔", "地铁", "雨伞", "相机", "篮球"]
+        },
+        {
+          answer: "地铁",
+          hints: ["它和城市通勤有关。", "它通常按线路运行。", "它和「站台」「换乘」的关系很近。"],
+          close: ["站台", "车厢", "线路", "换乘", "通勤", "闸机", "早高峰", "轨道", "列车", "交通卡"],
+          near: ["公交", "城市", "上班", "隧道", "人群", "车票", "火车", "出口", "地图", "电梯"],
+          far: ["火锅", "森林", "月亮", "海浪", "铅笔", "沙发", "花瓶", "篮球"]
+        },
+        {
+          answer: "雨伞",
+          hints: ["它通常被拿在手里。", "它和天气有关。", "它和「雨天」「撑伞」的关系很近。"],
+          close: ["下雨", "伞面", "雨滴", "防水", "撑伞", "雨天", "折叠伞", "伞柄", "避雨", "湿"],
+          near: ["天气", "外套", "街道", "书包", "出门", "阴天", "风", "雨鞋", "公交", "便利店"],
+          far: ["火锅", "月亮", "键盘", "森林", "足球", "咖啡", "电梯", "相机"]
+        },
+        {
+          answer: "早餐",
+          hints: ["它通常在一天开始时出现。", "它和早晨有关。", "它和「早饭」「豆浆」的关系很近。"],
+          close: ["早饭", "豆浆", "油条", "粥", "面包", "牛奶", "鸡蛋", "包子", "煎饼", "清晨"],
+          near: ["厨房", "餐桌", "上班", "学校", "咖啡", "便利店", "饥饿", "营养", "米饭", "面条"],
+          far: ["月亮", "森林", "机器人", "海浪", "篮球", "地铁", "秘密", "雪山"]
+        },
+        {
+          answer: "书包",
+          hints: ["它常被背在身上。", "它能装很多小物件。", "它和「课本」「文具」的关系很近。"],
+          close: ["背包", "课本", "文具", "作业", "学生", "拉链", "肩带", "铅笔盒", "校园", "上学"],
+          near: ["电脑", "水杯", "雨伞", "公交", "教室", "考试", "午餐", "纸巾", "钥匙", "旅行"],
+          far: ["火锅", "海浪", "月亮", "森林", "机器人", "雪山", "秘密", "勇气"]
+        }
+      ],
+      科技: [
+        {
+          answer: "键盘",
+          hints: ["它经常放在桌面上。", "它用于输入。", "它和「按键」「打字」的关系很近。"],
+          close: ["按键", "打字", "机械键盘", "快捷键", "输入法", "空格键", "电脑", "鼠标", "键帽", "办公"],
+          near: ["屏幕", "程序", "文本", "桌面", "游戏", "笔记本", "代码", "文档", "USB", "蓝牙"],
+          far: ["海浪", "月亮", "火锅", "森林", "雨伞", "咖啡", "花朵", "篮球"]
+        },
+        {
+          answer: "机器人",
+          hints: ["它不一定长得像人。", "它会执行任务。", "它和「自动化」「机械臂」的关系很近。"],
+          close: ["自动化", "机械臂", "人工智能", "传感器", "算法", "机器", "编程", "控制", "工业", "助手"],
+          near: ["电脑", "未来", "工厂", "电池", "摄像头", "学习", "语音", "芯片", "科幻", "服务"],
+          far: ["火锅", "森林", "雨伞", "月亮", "海浪", "毛衣", "面包", "铅笔"]
+        },
+        {
+          answer: "相机",
+          hints: ["它记录瞬间。", "它和光线有关。", "它和「照片」「镜头」的关系很近。"],
+          close: ["照片", "镜头", "快门", "曝光", "焦距", "摄影", "胶片", "取景器", "像素", "拍摄"],
+          near: ["手机", "旅行", "人像", "风景", "光线", "三脚架", "视频", "相册", "闪光灯", "记忆"],
+          far: ["火锅", "森林", "地铁", "键盘", "雨伞", "海浪", "篮球", "面条"]
+        },
+        {
+          answer: "芯片",
+          hints: ["它很小，但很关键。", "它常藏在电子设备内部。", "它和「半导体」「处理器」的关系很近。"],
+          close: ["半导体", "晶体管", "处理器", "电路", "硅片", "算力", "封装", "制程", "主板", "集成电路"],
+          near: ["电脑", "手机", "人工智能", "工厂", "电池", "传感器", "服务器", "显卡", "内存", "科技"],
+          far: ["火锅", "森林", "雨伞", "海浪", "雪山", "早餐", "竹林", "勇气"]
+        },
+        {
+          answer: "云端",
+          hints: ["它不是天空里的云。", "它和网络服务有关。", "它和「云计算」「服务器」的关系很近。"],
+          close: ["云计算", "服务器", "存储", "网络", "数据", "备份", "同步", "账号", "数据库", "远程"],
+          near: ["电脑", "手机", "应用", "文件", "照片", "登录", "带宽", "接口", "安全", "机房"],
+          far: ["火锅", "森林", "雨伞", "早餐", "海浪", "篮球", "竹林", "月亮"]
+        }
+      ],
+      抽象: [
+        {
+          answer: "勇气",
+          hints: ["它不是物体。", "它常在困难时出现。", "它和「胆量」「无畏」的关系很近。"],
+          close: ["胆量", "无畏", "冒险", "坚持", "担当", "决心", "挑战", "坚强", "信念", "英雄"],
+          near: ["希望", "恐惧", "责任", "成长", "选择", "尝试", "自信", "失败", "突破", "保护"],
+          far: ["键盘", "火锅", "地铁", "月亮", "海浪", "铅笔", "沙发", "相机"]
+        },
+        {
+          answer: "时间",
+          hints: ["它一直向前。", "它可以被记录，但不能被抓住。", "它和「钟表」「岁月」的关系很近。"],
+          close: ["钟表", "分钟", "秒", "岁月", "过去", "未来", "现在", "日历", "等待", "流逝"],
+          near: ["记忆", "计划", "生日", "历史", "早晨", "夜晚", "期限", "成长", "季节", "生活"],
+          far: ["火锅", "键盘", "森林", "海浪", "机器人", "雨伞", "篮球", "咖啡"]
+        },
+        {
+          answer: "秘密",
+          hints: ["它不希望被所有人知道。", "它可能藏在心里。", "它和「保密」「真相」的关系很近。"],
+          close: ["隐瞒", "保密", "真相", "谜题", "暗号", "私密", "藏着", "线索", "答案", "悄悄"],
+          near: ["信任", "朋友", "密码", "日记", "故事", "侦探", "猜测", "告白", "记忆", "房间"],
+          far: ["地铁", "火锅", "森林", "雨伞", "海浪", "键盘", "篮球", "面包"]
+        },
+        {
+          answer: "耐心",
+          hints: ["它和等待有关。", "它能让人慢一点。", "它和「冷静」「坚持」的关系很近。"],
+          close: ["等待", "冷静", "坚持", "细心", "沉住气", "缓慢", "克制", "陪伴", "长期", "磨练"],
+          near: ["时间", "学习", "成长", "练习", "希望", "困难", "专注", "责任", "修复", "倾听"],
+          far: ["键盘", "火锅", "地铁", "海浪", "雪山", "早餐", "相机", "竹林"]
+        },
+        {
+          answer: "灵感",
+          hints: ["它来得有时很突然。", "创作时很需要它。", "它和「创意」「顿悟」的关系很近。"],
+          close: ["创意", "想法", "顿悟", "火花", "艺术", "写作", "设计", "构思", "想象", "启发"],
+          near: ["音乐", "绘画", "故事", "问题", "发现", "夜晚", "笔记", "自由", "表达", "好奇"],
+          far: ["地铁", "火锅", "雨伞", "芯片", "早餐", "森林", "海浪", "机器人"]
+        }
+      ]
+    };
+
+    const generatedGameSets = {
+      动物: {
+        words: ["熊猫", "老虎", "狐狸", "海豚", "企鹅", "孔雀", "骆驼", "松鼠", "天鹅", "鲸鱼", "猫头鹰", "斑马", "长颈鹿", "袋鼠", "乌龟", "章鱼", "蝴蝶", "蜜蜂", "刺猬", "青蛙"],
+        hint: "它是有生命的，常出现在自然或故事里。",
+        close: ["栖息地", "野生", "捕食", "幼崽", "迁徙", "叫声", "羽毛", "皮毛", "爪子", "尾巴"],
+        near: ["自然", "森林", "海洋", "草原", "动物园", "观察", "保护", "生态", "纪录片", "生命"]
+      },
+      植物: {
+        words: ["玫瑰", "荷花", "松树", "柳树", "向日葵", "仙人掌", "梧桐", "银杏", "桂花", "梅花", "兰花", "水稻", "小麦", "竹笋", "蘑菇", "薄荷", "芦苇", "藤蔓", "草莓", "葡萄"],
+        hint: "它和生长、季节或绿色有关。",
+        close: ["根茎", "叶子", "花瓣", "果实", "种子", "土壤", "阳光", "浇水", "开花", "植物"],
+        near: ["花园", "田野", "春天", "自然", "香味", "树木", "农田", "盆栽", "园艺", "雨水"]
+      },
+      食物: {
+        words: ["饺子", "米饭", "面条", "包子", "月饼", "粽子", "豆腐", "烤鸭", "寿司", "披萨", "汉堡", "蛋糕", "冰淇淋", "奶茶", "咖啡", "牛排", "火腿", "泡面", "煎蛋", "汤圆"],
+        hint: "它能吃或喝，常出现在餐桌附近。",
+        close: ["食材", "味道", "烹饪", "厨房", "餐桌", "香气", "热量", "口感", "调料", "美食"],
+        near: ["早餐", "午饭", "晚饭", "餐厅", "外卖", "聚餐", "筷子", "盘子", "饥饿", "甜味"]
+      },
+      城市: {
+        words: ["广场", "高楼", "桥梁", "隧道", "车站", "机场", "码头", "公园", "商场", "学校", "医院", "银行", "酒店", "剧院", "图书馆", "博物馆", "电梯", "红绿灯", "人行道", "便利店"],
+        hint: "它常出现在城市空间里。",
+        close: ["街道", "建筑", "交通", "人群", "路线", "门口", "楼层", "公共", "位置", "设施"],
+        near: ["地铁", "公交", "通勤", "地图", "城市", "上班", "出行", "社区", "导航", "生活"]
+      },
+      运动: {
+        words: ["足球", "篮球", "排球", "乒乓球", "羽毛球", "网球", "游泳", "跑步", "滑雪", "登山", "拳击", "瑜伽", "跳绳", "骑行", "射箭", "体操", "围棋", "象棋", "马拉松", "冲浪"],
+        hint: "它和身体活动、比赛或技巧有关。",
+        close: ["训练", "比赛", "选手", "规则", "场地", "速度", "力量", "技巧", "比分", "冠军"],
+        near: ["运动场", "健身", "队友", "裁判", "奖牌", "体力", "观众", "教练", "热身", "装备"]
+      },
+      艺术: {
+        words: ["电影", "音乐", "绘画", "雕塑", "舞蹈", "戏剧", "诗歌", "小说", "摄影", "书法", "陶瓷", "漫画", "动画", "海报", "素描", "油画", "吉他", "钢琴", "合唱", "剪纸"],
+        hint: "它和表达、创作或审美有关。",
+        close: ["作品", "创作", "风格", "灵感", "审美", "舞台", "画面", "旋律", "观众", "作者"],
+        near: ["艺术", "展览", "剧场", "想象", "故事", "颜色", "节奏", "表演", "设计", "情绪"]
+      },
+      历史: {
+        words: ["长城", "故宫", "秦朝", "唐朝", "宋朝", "丝绸之路", "兵马俑", "科举", "甲骨文", "瓷器", "茶马古道", "圆明园", "敦煌", "运河", "皇帝", "将军", "城墙", "青铜器", "驿站", "古墓"],
+        hint: "它和过去的时代、人物或遗迹有关。",
+        close: ["古代", "朝代", "文物", "遗址", "典故", "史书", "王朝", "考古", "传承", "年代"],
+        near: ["博物馆", "文化", "旅行", "故事", "地图", "战争", "制度", "文字", "建筑", "记忆"]
+      },
+      情绪: {
+        words: ["快乐", "悲伤", "愤怒", "紧张", "惊喜", "孤独", "期待", "失望", "平静", "焦虑", "温柔", "羞涩", "自豪", "遗憾", "感动", "困惑", "满足", "嫉妒", "怀念", "释然"],
+        hint: "它不是物体，而是一种内在感受。",
+        close: ["心情", "感受", "表情", "眼神", "内心", "情感", "反应", "体验", "念头", "气氛"],
+        near: ["故事", "关系", "回忆", "选择", "语言", "沉默", "成长", "压力", "希望", "时间"]
+      },
+      职业: {
+        words: ["医生", "教师", "程序员", "厨师", "司机", "律师", "记者", "导演", "画家", "歌手", "护士", "警察", "消防员", "飞行员", "建筑师", "设计师", "科学家", "翻译", "会计", "农民"],
+        hint: "它通常指一种工作身份。",
+        close: ["工作", "技能", "职责", "职业", "岗位", "经验", "团队", "服务", "训练", "专业"],
+        near: ["办公室", "学校", "医院", "客户", "工具", "项目", "收入", "学习", "时间", "社会"]
+      }
+    };
+
+    const farWords = ["月亮", "火锅", "键盘", "森林", "地铁", "雨伞", "芯片", "海浪", "早餐", "秘密", "雪山", "竹林"];
+
+    function uniqueWords(words) {
+      return [...new Set(words)];
+    }
+
+    function rotateWords(words, index) {
+      return [...words.slice(index + 1), ...words.slice(0, index)];
+    }
+
+    function buildGeneratedGame(category, profile, answer, index) {
+      const siblings = rotateWords(profile.words, index).slice(0, 5);
+      const close = uniqueWords(profile.close).filter((word) => word !== answer).slice(0, 10);
+      const near = uniqueWords([...siblings, ...profile.near, category]).filter((word) => word !== answer).slice(0, 10);
+      const far = farWords.filter((word) => word !== answer).slice(index % 4, index % 4 + 8);
+
+      return {
+        answer,
+        hints: [
+          `它属于「${category}」类别。`,
+          profile.hint,
+          `它和「${siblings[0]}」「${siblings[1]}」的关系很近。`
+        ],
+        close,
+        near,
+        far
+      };
+    }
+
+    Object.entries(generatedGameSets).forEach(([category, profile]) => {
+      games[category] = profile.words.map((answer, index) => buildGeneratedGame(category, profile, answer, index));
+    });
+
+    const categorySelect = document.querySelector("#categorySelect");
+    const newGameButton = document.querySelector("#newGameButton");
+    const guessForm = document.querySelector("#guessForm");
+    const guessInput = document.querySelector("#guessInput");
+    const guessButton = document.querySelector("#guessButton");
+    const hintButton = document.querySelector("#hintButton");
+    const giveUpButton = document.querySelector("#giveUpButton");
+    const clearButton = document.querySelector("#clearButton");
+    const message = document.querySelector("#message");
+    const statusPill = document.querySelector("#statusPill");
+    const roundCount = document.querySelector("#roundCount");
+    const bestScore = document.querySelector("#bestScore");
+    const hintCount = document.querySelector("#hintCount");
+    const guessList = document.querySelector("#guessList");
+    const hintList = document.querySelector("#hintList");
+    const answerLength = document.querySelector("#answerLength");
+
+    let currentGame = null;
+    let guesses = [];
+    let usedHints = 0;
+    let ended = true;
+    let roundId = 0;
+    let semanticExtractor = null;
+    let answerEmbedding = null;
+    let semanticMode = "idle";
+    const embeddingCache = new Map();
+
+    Object.keys(games).forEach((category) => {
+      const option = document.createElement("option");
+      option.value = category;
+      option.textContent = category;
+      categorySelect.append(option);
+    });
+
+    function normalizeWord(value) {
+      return value.trim().replace(/\s+/g, "");
+    }
+
+    function pickGame(category) {
+      const pool = games[category];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function fallbackScoreGuess(word) {
+      if (word === currentGame.answer) return 100;
+      if (currentGame.close.includes(word)) return randomScore(82, 94);
+      if (currentGame.near.includes(word)) return randomScore(58, 76);
+      if (currentGame.far.includes(word)) return randomScore(8, 21);
+
+      let score = randomScore(18, 44);
+      const answerChars = [...currentGame.answer];
+      const sharedChars = [...word].filter((char) => answerChars.includes(char)).length;
+      score += sharedChars * 10;
+
+      const allRelated = [...currentGame.close, ...currentGame.near];
+      if (allRelated.some((related) => word.includes(related) || related.includes(word))) {
+        score += 14;
+      }
+
+      return Math.min(score, 79);
+    }
+
+    async function scoreGuess(word) {
+      if (word === currentGame.answer) return 100;
+      if (semanticMode !== "ready" || !answerEmbedding) return fallbackScoreGuess(word);
+
+      const guessEmbedding = await getEmbedding(word);
+      const similarity = cosineSimilarity(guessEmbedding, answerEmbedding);
+      return calibrateSemanticScore(word, semanticSimilarityToPercent(similarity));
+    }
+
+    function randomScore(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function formatScore(score) {
+      return `${score.toFixed(2)}%`;
+    }
+
+    async function loadSemanticExtractor() {
+      if (!semanticExtractor) {
+        semanticExtractor = pipeline("feature-extraction", "Xenova/paraphrase-multilingual-MiniLM-L12-v2", { dtype: "q8" });
+      }
+      return semanticExtractor;
+    }
+
+    async function getEmbedding(text) {
+      if (embeddingCache.has(text)) return embeddingCache.get(text);
+
+      const extractor = await loadSemanticExtractor();
+      const output = await extractor(text, { pooling: "mean", normalize: true });
+      const embedding = Array.from(output.data);
+      embeddingCache.set(text, embedding);
+      return embedding;
+    }
+
+    function cosineSimilarity(a, b) {
+      let dot = 0;
+      let aLength = 0;
+      let bLength = 0;
+
+      for (let index = 0; index < a.length; index += 1) {
+        dot += a[index] * b[index];
+        aLength += a[index] * a[index];
+        bLength += b[index] * b[index];
+      }
+
+      if (aLength === 0 || bLength === 0) return 0;
+      return dot / (Math.sqrt(aLength) * Math.sqrt(bLength));
+    }
+
+    function semanticSimilarityToPercent(similarity) {
+      const calibrated = ((similarity - 0.18) / 0.64) * 100;
+      return Math.max(0, Math.min(99.5, calibrated));
+    }
+
+    function calibrateSemanticScore(word, score) {
+      if (currentGame.close.includes(word)) return Math.max(score, 82);
+      if (currentGame.near.includes(word)) return Math.max(score, 58);
+      if (currentGame.far.includes(word)) return Math.min(score, 21);
+
+      const answerChars = [...currentGame.answer];
+      const sharedChars = [...word].filter((char) => answerChars.includes(char)).length;
+      const shortWordPenalty = word.length <= 1 ? 0.42 : word.length === 2 ? 0.78 : 1;
+      const unrelatedShortCap = word.length <= 1 && sharedChars === 0 ? 28 : 99.5;
+
+      return Math.min(score * shortWordPenalty, unrelatedShortCap);
+    }
+
+    async function prepareSemanticRound(activeRoundId) {
+      semanticMode = "loading";
+      answerEmbedding = null;
+      setPlayingState(false);
+      statusPill.textContent = "加载语义模型";
+      setMessage("正在加载语义模型，第一次可能需要一些时间。加载后会用中文语义向量计算接近度。");
+
+      try {
+        answerEmbedding = await getEmbedding(currentGame.answer);
+        if (activeRoundId !== roundId) return;
+        semanticMode = "ready";
+        statusPill.textContent = "语义模式";
+        setMessage("语义模型已就绪。输入一个中文词，系统会按向量相似度给分。");
+      } catch (error) {
+        if (activeRoundId !== roundId) return;
+        semanticMode = "fallback";
+        statusPill.textContent = "本地模式";
+        setMessage("语义模型加载失败，已切回本地词表评分。");
+        console.error(error);
+      } finally {
+        if (activeRoundId === roundId && !ended) {
+          setPlayingState(true);
+          guessInput.focus();
+        }
+      }
+    }
+
+    function setMessage(text, type = "") {
+      message.textContent = text;
+      message.className = `message ${type}`.trim();
+    }
+
+    function setPlayingState(isPlaying) {
+      guessInput.disabled = !isPlaying;
+      guessButton.disabled = !isPlaying;
+      hintButton.disabled = !isPlaying;
+      giveUpButton.disabled = !isPlaying;
+      clearButton.disabled = !currentGame || guesses.length === 0 || !isPlaying;
+    }
+
+    function startGame() {
+      currentGame = pickGame(categorySelect.value);
+      guesses = [];
+      usedHints = 0;
+      ended = false;
+      roundId += 1;
+      semanticMode = "idle";
+      statusPill.textContent = "准备语义";
+      answerLength.textContent = `${currentGame.answer.length} 个字`;
+      setPlayingState(false);
+      setMessage("游戏开始，正在准备语义评分。");
+      render();
+      guessInput.value = "";
+      prepareSemanticRound(roundId);
+    }
+
+    function endGame(revealed = false) {
+      ended = true;
+      statusPill.textContent = revealed ? "已退出" : "已猜中";
+      setPlayingState(false);
+    }
+
+    async function addGuess(event) {
+      event.preventDefault();
+      if (!currentGame || ended) return;
+
+      const word = normalizeWord(guessInput.value);
+      if (!word) {
+        setMessage("请输入一个中文词。");
+        return;
+      }
+
+      if (!/^[\u4e00-\u9fa5]+$/.test(word)) {
+        setMessage("这里只收中文词，可以试试「星星」「通勤」「希望」这样的词。");
+        return;
+      }
+
+      if (guesses.some((item) => item.word === word)) {
+        setMessage(`「${word}」已经猜过了，不重复计入。`);
+        guessInput.select();
+        return;
+      }
+
+      guessButton.disabled = true;
+      const score = await scoreGuess(word);
+      if (ended) return;
+      guesses.push({ word, score });
+      guesses.sort((a, b) => b.score - a.score || a.word.localeCompare(b.word, "zh-CN"));
+      guessInput.value = "";
+
+      if (score === 100) {
+        setMessage("Correct ✅", "win");
+        endGame(false);
+      } else if (score >= 88) {
+        setMessage(`「${word}」非常接近。再靠近一点。`);
+      } else if (score >= 70) {
+        setMessage(`「${word}」方向不错，已经有明显关联。`);
+      } else if (score >= 45) {
+        setMessage(`「${word}」有一点关系，但还不够近。`);
+      } else {
+        setMessage(`「${word}」离目标比较远。`);
+      }
+
+      render();
+      if (!ended) {
+        setPlayingState(true);
+        guessInput.focus();
+      }
+    }
+
+    function showHint() {
+      if (!currentGame || ended) return;
+      usedHints = Math.min(usedHints + 1, currentGame.hints.length);
+      const hintText = currentGame.hints[usedHints - 1];
+      setMessage(`提示 ${usedHints}：${hintText}`);
+      render();
+      if (usedHints >= currentGame.hints.length) {
+        hintButton.disabled = true;
+      }
+    }
+
+    function giveUp() {
+      if (!currentGame || ended) return;
+      setMessage(`Game ended. 答案是「${currentGame.answer}」。`, "end");
+      endGame(true);
+      render();
+    }
+
+    function clearGuesses() {
+      if (!currentGame || ended) return;
+      guesses = [];
+      setMessage("历史已清空，本局继续。");
+      render();
+      guessInput.focus();
+    }
+
+    function renderGuesses() {
+      guessList.innerHTML = "";
+      const topGuesses = guesses.slice(0, 10);
+
+      if (topGuesses.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty";
+        empty.textContent = "还没有猜测。第一词往往决定思路。";
+        guessList.append(empty);
+        return;
+      }
+
+      topGuesses.forEach((guess, index) => {
+        const item = document.createElement("li");
+        item.className = "guess-item";
+        item.innerHTML = `
+          <span class="rank">${index + 1}</span>
+          <span class="word" title="${guess.word}">${guess.word}</span>
+          <span class="score">${formatScore(guess.score)}</span>
+          <span class="bar" aria-hidden="true"><span style="width: ${guess.score}%"></span></span>
+        `;
+        guessList.append(item);
+      });
+    }
+
+    function renderHints() {
+      hintList.innerHTML = "";
+      if (!currentGame) {
+        const hint = document.createElement("p");
+        hint.className = "hint";
+        hint.textContent = "提示会逐步变具体，但每次使用都会计数。";
+        hintList.append(hint);
+        return;
+      }
+
+      const intro = document.createElement("p");
+      intro.className = "hint";
+      intro.innerHTML = `<strong>${categorySelect.value}</strong> 类别，答案长度 ${currentGame.answer.length} 个字。`;
+      hintList.append(intro);
+
+      currentGame.hints.slice(0, usedHints).forEach((text, index) => {
+        const hint = document.createElement("p");
+        hint.className = "hint";
+        hint.innerHTML = `<strong>提示 ${index + 1}</strong>：${text}`;
+        hintList.append(hint);
+      });
+
+      if (usedHints === 0) {
+        const hint = document.createElement("p");
+        hint.className = "hint";
+        hint.textContent = "还没有使用提示。";
+        hintList.append(hint);
+      }
+    }
+
+    function render() {
+      const best = guesses.length ? Math.max(...guesses.map((guess) => guess.score)) : 0;
+      roundCount.textContent = String(guesses.length);
+      bestScore.textContent = formatScore(best);
+      hintCount.textContent = String(usedHints);
+      clearButton.disabled = !currentGame || guesses.length === 0 || ended;
+      renderGuesses();
+      renderHints();
+    }
+
+    newGameButton.addEventListener("click", startGame);
+    guessForm.addEventListener("submit", addGuess);
+    hintButton.addEventListener("click", showHint);
+    giveUpButton.addEventListener("click", giveUp);
+    clearButton.addEventListener("click", clearGuesses);
+
+    render();
+  </script>
+</body>
+</html>
